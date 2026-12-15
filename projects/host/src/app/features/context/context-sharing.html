@@ -58,6 +58,16 @@
 </p>
 <pre class="code">{{ snippets.contract }}</pre>
 
+<h3>Mode: assistant vs. harness</h3>
+<p class="section-intro">
+  Next to the context the host tells the assistant <em>how</em> it is launched. It is the same app in both
+  cases. As <code>assistant</code> it is embedded and keeps a single thread that follows the host page.
+  As <code>harness</code> it runs in its own tab with multiple threads and no host context. The mode is a
+  launch input (URL param or element property) rather than part of the pushed context, because the
+  assistant needs it before the first context arrives, and the harness never receives one.
+</p>
+<pre class="code">{{ snippets.mode }}</pre>
+
 <h2>Three layers</h2>
 <div class="layers">
   <mat-card appearance="outlined">

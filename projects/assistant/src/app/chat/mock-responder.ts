@@ -14,7 +14,14 @@ interface Policy {
 export function mockReply(question: string, context: AssistantContext | null): AssistantReply {
   const q = question.toLowerCase();
   if (!context) {
-    return { text: 'I am running standalone, no host context available.' };
+    if (q.includes('what can') || q.includes('help')) {
+      return {
+        text: 'Standalone I can only chat in general threads. Embedded in a host app I follow your page, read its context and can navigate it for you.',
+      };
+    }
+    return {
+      text: 'I am running as the standalone harness, there is no host page and no context. Open me from the host app to get page aware answers.',
+    };
   }
 
   const navigation = q.match(/(?:go to|open|show)\s+(dashboard|customers|claims)/);
@@ -73,6 +80,6 @@ export function suggestions(context: AssistantContext | null): string[] {
     case 'claims':
       return ['Summarize open claims', 'Go to customers'];
     default:
-      return ['Where am I?', 'Show customers'];
+      return context ? ['Where am I?', 'Show customers'] : ['What can you do?', 'Where am I?'];
   }
 }

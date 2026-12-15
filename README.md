@@ -41,6 +41,24 @@ http://localhost:4444 and sign in as `anna / demo` (or `ben / demo`). The **Cont
 Try: "Where am I?", "Summarize this customer", type into the customer search and ask
 "How many customers do I see?", or "Go to claims" (assistant → host navigation).
 
+### Embedded vs standalone harness
+
+It is the same assistant app in every case: the same sources and, for the iframe, the same build on
+http://localhost:4445. The toolbar's **standalone ↗** link opens it in a new tab. The host passes the
+mode like the context, as `AssistantMode` from `assistant-contract`: the launcher embeds with
+`?mode=assistant` (iframe URL) or `element.mode = 'assistant'` (web component), and the standalone link
+opens `?mode=harness`. Without a param the assistant falls back to `assistant` inside a frame and
+`harness` on its own.
+
+| Mode                          | Threads           | Context                          | Storage          | Auth                                       |
+| ----------------------------- | ----------------- | -------------------------------- | ---------------- | ------------------------------------------ |
+| Embedded (iframe / web comp.) | **single thread** | follows the host page, pushed    | `sessionStorage` | silent SSO in the iframe / host token (WC) |
+| Standalone harness (own tab)  | **multiple threads** (new, switch, delete) | none, no host       | `localStorage`   | own full page redirect, instant with SSO  |
+
+Embedded, the chat belongs to the host page the user is working on, so one thread that records each
+navigation as context is the natural model. Standalone there is no host, so the app acts as a harness
+for general conversations, useful to develop and test the assistant without any host.
+
 ## Auth flows
 
 The host page **Auth flows** (`/auth`) shows the live host session, the IdP and client library

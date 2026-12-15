@@ -1,10 +1,113 @@
 :host {
   display: flex;
-  flex-direction: column;
   height: 100%;
   font: var(--mat-sys-body-medium);
   color: var(--mat-sys-on-surface);
   background: var(--mat-sys-surface);
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.threads {
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-title-large);
+  }
+  .mode {
+    margin: 0.15rem 0 0;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-primary);
+  }
+  .explain {
+    margin: 0;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    border-radius: var(--mat-sys-corner-medium);
+    &.active {
+      background: var(--mat-sys-secondary-container);
+    }
+    &:not(.active):hover {
+      background: var(--mat-sys-surface-container-high);
+    }
+  }
+  button.select {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    text-align: left;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+  }
+  .title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: var(--mat-sys-label-large);
+  }
+  .meta {
+    font: var(--mat-sys-label-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+  button.remove {
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.25rem;
+    border: 0;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    color: var(--mat-sys-on-surface-variant);
+    background: none;
+    cursor: pointer;
+    opacity: 0;
+    &:hover {
+      background: var(--mat-sys-surface-container-highest);
+    }
+  }
+  li:hover button.remove,
+  li.active button.remove,
+  button.remove:focus-visible {
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  :host {
+    flex-direction: column;
+  }
+  .threads {
+    width: auto;
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
 }
 .log {
   flex: 1;

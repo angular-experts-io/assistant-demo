@@ -30,6 +30,13 @@ export default class ContextSharing {
   feature: Record<string, unknown>; // page specific business data
   revision: number;             // monotonic, lets the assistant drop stale updates
 }`,
+    mode: `// launch input, known before any context: iframe ?mode=, element .mode
+export type AssistantMode =
+  | 'assistant'  // embedded in a host: single thread, follows the host page context
+  | 'harness';   // standalone tab: multiple threads, no host, no context
+
+// launcher (always embedded)       → http://localhost:4445/?mode=assistant  |  element.mode = 'assistant'
+// host toolbar "standalone ↗" link → http://localhost:4445/?mode=harness`,
     host: `provideAssistant({
   host: { name: 'demo-host', version: '1.4.2', environment: 'local' },
   integration: assistantIntegration(readAssistantMode()),

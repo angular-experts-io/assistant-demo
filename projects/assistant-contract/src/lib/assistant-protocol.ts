@@ -9,6 +9,16 @@ import { AssistantContext } from './assistant-context';
  */
 export const ASSISTANT_PROTOCOL = 'assistant-protocol/v1';
 
+/**
+ * How the assistant is launched, passed like the context (iframe URL `?mode=`, element `mode` property):
+ * - `assistant`: embedded in a host, single thread that follows the host page context
+ * - `harness`: standalone in its own tab, multiple threads, no host and no context
+ */
+export type AssistantMode = 'assistant' | 'harness';
+
+/** Query param carrying the {@link AssistantMode} for the iframe / standalone entry point. */
+export const ASSISTANT_MODE_PARAM = 'mode';
+
 /** Name of the custom element the assistant registers in web component mode. */
 export const ASSISTANT_ELEMENT_TAG = 'demo-assistant';
 

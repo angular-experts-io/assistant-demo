@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,22 +24,20 @@ import { ASSISTANT_PROTOCOL } from 'assistant-contract';
 import { AssistantAuth, BackendCheck } from '../auth/assistant-auth';
 import { AuthPanel } from '../auth/auth-panel';
 import { HostBridge } from '../host-bridge/host-bridge';
+import { ChatEntry, ChatThreads } from './chat-threads';
 import { mockReply, suggestions } from './mock-responder';
 
-interface ChatEntry {
-  role: 'user' | 'assistant' | 'context';
-  text: string;
-  check?: BackendCheck;
-}
-
 const CHAT_API = 'http://localhost:4448/api/assistant/chat';
-const STORAGE_KEY = 'assistant-chat';
-const WELCOME: ChatEntry = { role: 'assistant', text: 'Hi! I know which page you are on. How can I help?' };
+const EMBEDDED_WELCOME: ChatEntry = { role: 'assistant', text: 'Hi! I know which page you are on. How can I help?' };
+const HARNESS_WELCOME: ChatEntry = {
+  role: 'assistant',
+  text: 'Hi! This is a new thread in the standalone harness. There is no host page here, so I have no page context.',
+};
 
 @Component({
   selector: 'app-chat',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AuthPanel, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [AuthPanel, DatePipe, MatButtonModule, MatFormFieldModule, MatInputModule],
   templateUrl: './chat.html',
   styleUrl: './chat.scss',
 })
@@ -48,8 +47,10 @@ export class Chat {
   protected readonly auth = inject(AssistantAuth);
   protected readonly context = this.#bridge.context;
   protected readonly suggestions = computed(() => suggestions(this.context()));
-  /** Kept in sessionStorage, the iframe document reloads during silent sign in. */
-  protected readonly entries = signal<ChatEntry[]>(readStoredEntries());
+  /** Standalone harness: multiple threads. Embedded in a host: one thread that follows the host page. */
+  protected readonly harness = this.#bridge.mode() === 'harness';
+  protected readonly threads = new ChatThreads(this.harness, this.harness ? HARNESS_WELCOME : EMBEDDED_WELCOME);
+  protected readonly entries = this.threads.entries;
   protected readonly draft = signal('');
   protected readonly tab = signal<'chat' | 'auth'>('chat');
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
@@ -67,7 +68,6 @@ export class Chat {
         if (previous?.text !== text) this.#append({ role: 'context', text });
       });
     });
-    effect(() => sessionStorage.setItem(STORAGE_KEY, JSON.stringify(this.entries())));
     afterRenderEffect(() => {
       this.entries();
       const log = this.log()?.nativeElement;
@@ -79,23 +79,23 @@ export class Chat {
     const text = question.trim();
     if (!text) return;
     this.draft.set('');
+    const threadId = this.threads.activeId();
     this.#append({ role: 'user', text });
     const reply = mockReply(text, this.context());
     void this.#verifyWithBackend(text).then((check) => {
       this.auth.lastBackendCheck.set(check);
-      this.#append({
-        role: 'assistant',
-        text: check.accepted ? reply.text : 'I can not answer, my backend rejected the request.',
-        check,
-      });
+      this.#append(
+        {
+          role: 'assistant',
+          text: check.accepted ? reply.text : 'I can not answer, my backend rejected the request.',
+          check,
+        },
+        threadId,
+      );
       if (check.accepted && reply.navigateTo) {
         this.#bridge.send({ protocol: ASSISTANT_PROTOCOL, type: 'navigate', url: reply.navigateTo });
       }
     });
-  }
-
-  protected clear(): void {
-    this.entries.set([WELCOME]);
   }
 
   async #verifyWithBackend(message: string): Promise<BackendCheck> {
@@ -117,16 +117,7 @@ export class Chat {
     }
   }
 
-  #append(entry: ChatEntry): void {
-    this.entries.update((entries) => [...entries, entry].slice(-80));
-  }
-}
-
-function readStoredEntries(): ChatEntry[] {
-  try {
-    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as ChatEntry[] | null;
-    return stored?.length ? stored : [WELCOME];
-  } catch {
-    return [WELCOME];
+  #append(entry: ChatEntry, threadId?: string): void {
+    this.threads.append(entry, threadId);
   }
 }

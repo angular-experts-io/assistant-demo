@@ -1,12 +1,17 @@
 import {
   ASSISTANT_ELEMENT_EVENT,
   ASSISTANT_ELEMENT_TAG,
+  ASSISTANT_MODE_PARAM,
+  AssistantMode,
   AssistantToHostMessage,
   HostToAssistantMessage,
   isAssistantMessage,
 } from 'assistant-contract';
 
 import { AssistantIntegration } from './assistant-config';
+
+/** The launcher always embeds, so the assistant runs as a single thread assistant, never as the harness. */
+const EMBEDDED_MODE: AssistantMode = 'assistant';
 
 /** Abstraction over how the assistant is loaded and how we talk to it. */
 export interface AssistantTransport {
@@ -50,11 +55,16 @@ class IframeTransport implements AssistantTransport {
     this.onMessage(event.data);
   };
 
+  readonly #url: string;
+
   constructor(
-    private readonly url: string,
+    url: string,
     private readonly onMessage: AssistantMessageHandler,
   ) {
-    this.#origin = new URL(url, location.href).origin;
+    const launchUrl = new URL(url, location.href);
+    launchUrl.searchParams.set(ASSISTANT_MODE_PARAM, EMBEDDED_MODE);
+    this.#url = launchUrl.href;
+    this.#origin = launchUrl.origin;
     window.addEventListener('message', this.#listener);
   }
 
@@ -77,7 +87,7 @@ class IframeTransport implements AssistantTransport {
   }
 
   reload(): void {
-    if (this.#iframe) this.#iframe.src = this.url;
+    if (this.#iframe) this.#iframe.src = this.#url;
   }
 
   destroy(): void {
@@ -91,7 +101,7 @@ class IframeTransport implements AssistantTransport {
 
   #createIframe(): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
-    iframe.src = this.url;
+    iframe.src = this.#url;
     iframe.title = 'Assistant';
     iframe.allow = 'clipboard-write';
     iframe.style.cssText = 'border:0;width:100%;height:100%;display:block';
@@ -103,6 +113,7 @@ type AssistantElement = HTMLElement & {
   context?: unknown;
   open?: boolean;
   auth?: unknown;
+  mode?: AssistantMode;
 };
 
 /**
@@ -127,6 +138,7 @@ class WebComponentTransport implements AssistantTransport {
   mount(container: HTMLElement): Promise<void> {
     if (this.#element) return this.#load();
     this.#element = document.createElement(ASSISTANT_ELEMENT_TAG) as AssistantElement;
+    this.#element.mode = EMBEDDED_MODE;
     this.#element.addEventListener(ASSISTANT_ELEMENT_EVENT, this.#listener);
     // the element can be attached before its definition is loaded, it upgrades once defined
     container.appendChild(this.#element);

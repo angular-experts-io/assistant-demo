@@ -4,6 +4,7 @@ import {
   ASSISTANT_ELEMENT_EVENT,
   AssistantContext,
   AssistantHostAuth,
+  AssistantMode,
   AssistantToHostMessage,
 } from 'assistant-contract';
 
@@ -30,5 +31,9 @@ export class ElementHostBridge extends HostBridge {
 
   setAuth(auth: AssistantHostAuth | undefined): void {
     if (auth) this.receiveAuth(auth);
+  }
+
+  setMode(mode: AssistantMode): void {
+    this.receiveMode(mode);
   }
 }

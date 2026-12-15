@@ -1,7 +1,6 @@
 <mat-toolbar class="topbar">
   <a class="brand" routerLink="/">
-    <img src="/brand/angular-experts.svg" alt="Angular Experts" />
-    <span>Demo Host</span>
+    <img src="/brand/angular-experts.svg" alt="Angular Experts — Demo Host" />
   </a>
   <nav>
     @for (item of navigation; track item.path) {
@@ -20,6 +19,16 @@
     <mat-button-toggle value="iframe">iframe</mat-button-toggle>
     <mat-button-toggle value="web-component">web component</mat-button-toggle>
   </mat-button-toggle-group>
+  <a
+    mat-stroked-button
+    class="standalone"
+    href="http://localhost:4445/?mode=harness"
+    target="_blank"
+    rel="noopener"
+    title="Same assistant app in its own tab: standalone harness with multiple threads, no host context. Embedded it is a single thread that follows this page."
+  >
+    standalone ↗
+  </a>
   <mat-slide-toggle [checked]="showContext()" (change)="showContext.set($event.checked)">
     Context
   </mat-slide-toggle>

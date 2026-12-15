@@ -7,7 +7,7 @@ import {
   isAssistantMessage,
 } from 'assistant-contract';
 
-import { HostBridge } from './host-bridge';
+import { HostBridge, readLaunchMode } from './host-bridge';
 
 /** Origins allowed to embed + talk to the assistant (also enforced via CSP `frame-ancestors`). */
 export const ALLOWED_HOST_ORIGINS = new InjectionToken<string[]>('ALLOWED_HOST_ORIGINS');
@@ -19,6 +19,7 @@ export class IframeHostBridge extends HostBridge {
 
   constructor() {
     super();
+    this.receiveMode(readLaunchMode('assistant'));
     const listener = (event: MessageEvent) => {
       if (event.source !== window.parent || !this.#allowedOrigins.includes(event.origin)) return;
       if (!isAssistantMessage<HostToAssistantMessage>(event.data)) return;

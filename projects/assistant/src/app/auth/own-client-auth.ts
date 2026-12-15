@@ -134,8 +134,10 @@ export class OwnClientAuth extends AssistantAuth {
     }
 
     if (!this.embedded) {
-      this.status.set('login-required');
-      this.addLog('Standalone, not embedded: regular sign in with a full page redirect is possible');
+      // tokens live in memory only, so every tab load signs in again, instant when there is an SSO session
+      this.status.set('authenticating');
+      this.addLog('Standalone harness, not embedded: regular sign in with a full page redirect');
+      this.signIn();
       return;
     }
     await this.silentSignIn();

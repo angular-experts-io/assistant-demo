@@ -1,52 +1,80 @@
-<div class="tabs" role="tablist">
-  <button role="tab" type="button" [attr.aria-selected]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
-  <button role="tab" type="button" [attr.aria-selected]="tab() === 'auth'" (click)="tab.set('auth')">
-    Auth
-    <span class="status-dot" [class]="auth.status()" aria-hidden="true"></span>
-  </button>
-  <span class="auth-summary" [title]="auth.title">
-    {{ auth.status() }}
-    @if (auth.claims()?.['preferred_username']; as user) {
-      · {{ user }}
-    }
-  </span>
-</div>
-
-@if (tab() === 'chat') {
-  <div #log class="log" aria-live="polite">
-    @for (entry of entries(); track $index) {
-      @if (entry.role === 'context') {
-        <div class="context-marker">{{ entry.text }}</div>
-      } @else {
-        <div class="message" [class.user]="entry.role === 'user'">
-          {{ entry.text }}
-          @if (entry.check; as check) {
-            <span class="check" [class.rejected]="!check.accepted" [title]="check.reason">
-              @if (check.accepted) {
-                ✔ backend: {{ check.policy }} · azp {{ check.azp }}
-              } @else {
-                ✘ backend: {{ check.reason }}
-              }
-            </span>
-          }
-        </div>
+@if (harness) {
+  <aside class="threads" aria-label="Chat threads">
+    <header>
+      <h1>Assistant</h1>
+      <p class="mode">Standalone harness</p>
+    </header>
+    <p class="explain">
+      The same assistant app that runs embedded. Embedded (iframe or web component) it keeps
+      <strong>one thread</strong> that follows the host page and its context. Opened on its own it is a
+      harness with <strong>multiple threads</strong> and no host context.
+    </p>
+    <button mat-flat-button type="button" class="new" (click)="threads.create()">New chat</button>
+    <ul>
+      @for (thread of threads.threads(); track thread.id) {
+        <li [class.active]="thread.id === threads.activeId()">
+          <button type="button" class="select" [attr.aria-current]="thread.id === threads.activeId()" (click)="threads.select(thread.id)">
+            <span class="title">{{ thread.title }}</span>
+            <span class="meta">{{ thread.updatedAt | date: 'short' }}</span>
+          </button>
+          <button type="button" class="remove" [attr.aria-label]="'Delete ' + thread.title" (click)="threads.remove(thread.id)">×</button>
+        </li>
       }
-    }
-  </div>
-
-  <div class="suggestions">
-    @for (suggestion of suggestions(); track $index) {
-      <button mat-stroked-button type="button" (click)="ask(suggestion)">{{ suggestion }}</button>
-    }
-  </div>
-
-  <form (submit)="$event.preventDefault(); ask()">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Ask something…</mat-label>
-      <input matInput [value]="draft()" (input)="draft.set($any($event.target).value)" />
-    </mat-form-field>
-    <button mat-flat-button type="submit">Send</button>
-  </form>
-} @else {
-  <app-auth-panel class="panel" />
+    </ul>
+  </aside>
 }
+
+<div class="main">
+  <div class="tabs" role="tablist">
+    <button role="tab" type="button" [attr.aria-selected]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
+    <button role="tab" type="button" [attr.aria-selected]="tab() === 'auth'" (click)="tab.set('auth')">
+      Auth
+      <span class="status-dot" [class]="auth.status()" aria-hidden="true"></span>
+    </button>
+    <span class="auth-summary" [title]="auth.title">
+      {{ auth.status() }}
+      @if (auth.claims()?.['preferred_username']; as user) {
+        · {{ user }}
+      }
+    </span>
+  </div>
+
+  @if (tab() === 'chat') {
+    <div #log class="log" aria-live="polite">
+      @for (entry of entries(); track $index) {
+        @if (entry.role === 'context') {
+          <div class="context-marker">{{ entry.text }}</div>
+        } @else {
+          <div class="message" [class.user]="entry.role === 'user'">
+            {{ entry.text }}
+            @if (entry.check; as check) {
+              <span class="check" [class.rejected]="!check.accepted" [title]="check.reason">
+                @if (check.accepted) {
+                  ✔ backend: {{ check.policy }} · azp {{ check.azp }}
+                } @else {
+                  ✘ backend: {{ check.reason }}
+                }
+              </span>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <div class="suggestions">
+      @for (suggestion of suggestions(); track $index) {
+        <button mat-stroked-button type="button" (click)="ask(suggestion)">{{ suggestion }}</button>
+      }
+    </div>
+
+    <form (submit)="$event.preventDefault(); ask()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Ask something…</mat-label>
+        <input matInput [value]="draft()" (input)="draft.set($any($event.target).value)" />
+      </mat-form-field>
+      <button mat-flat-button type="submit">Send</button>
+    </form>
+  } @else {
+    <app-auth-panel class="panel" />
+  }
+</div>
