@@ -44,7 +44,7 @@ Try: "Where am I?", "Summarize this customer", type into the customer search and
 ### Embedded vs standalone harness
 
 It is the same assistant app in every case: the same sources and, for the iframe, the same build on
-http://localhost:4445. The toolbar's **standalone ↗** link opens it in a new tab. The host passes the
+http://localhost:4445. The toolbar's **open harness ↗** link opens it in a new tab. The host passes the
 mode like the context, as `AssistantMode` from `assistant-contract`: the launcher embeds with
 `?mode=assistant` (iframe URL) or `element.mode = 'assistant'` (web component), and the standalone link
 opens `?mode=harness`. Without a param the assistant falls back to `assistant` inside a frame and

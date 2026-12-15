@@ -36,7 +36,7 @@ export type AssistantMode =
   | 'harness';   // standalone tab: multiple threads, no host, no context
 
 // launcher (always embedded)       → http://localhost:4445/?mode=assistant  |  element.mode = 'assistant'
-// host toolbar "standalone ↗" link → http://localhost:4445/?mode=harness`,
+// host toolbar "open harness ↗" link → http://localhost:4445/?mode=harness`,
     host: `provideAssistant({
   host: { name: 'demo-host', version: '1.4.2', environment: 'local' },
   integration: assistantIntegration(readAssistantMode()),
