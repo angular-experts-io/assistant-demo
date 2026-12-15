@@ -1,0 +1,112 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
+.log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.message {
+  max-width: 85%;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--mat-sys-corner-large);
+  border-bottom-left-radius: var(--mat-sys-corner-extra-small);
+  background: var(--mat-sys-surface-container-high);
+  align-self: flex-start;
+}
+.message.user {
+  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary);
+  border-radius: var(--mat-sys-corner-large);
+  border-bottom-right-radius: var(--mat-sys-corner-extra-small);
+  align-self: flex-end;
+}
+.context-marker {
+  align-self: center;
+  padding: 0.15rem 0.75rem;
+  border-radius: 1rem;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-secondary-container);
+}
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 1rem 0.75rem;
+}
+form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+mat-form-field {
+  flex: 1;
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+[role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+  background: none;
+  cursor: pointer;
+}
+[role='tab'][aria-selected='true'] {
+  color: var(--mat-sys-primary);
+  border-bottom-color: var(--mat-sys-primary);
+}
+.auth-summary {
+  margin-left: auto;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #d97706;
+  &.authenticated {
+    background: #16a34a;
+  }
+  &.error,
+  &.user-mismatch {
+    background: var(--mat-sys-error);
+  }
+}
+.check {
+  display: block;
+  margin-top: 0.35rem;
+  font: var(--mat-sys-label-small);
+  color: #15803d;
+  &.rejected {
+    color: var(--mat-sys-error);
+  }
+}
+.panel {
+  flex: 1;
+  overflow-y: auto;
+}

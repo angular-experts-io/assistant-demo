@@ -1,0 +1,12 @@
+@use 'brand/brand';
+
+@include brand.fonts();
+
+html {
+  @include brand.theme();
+  height: 100%;
+}
+body {
+  height: 100%;
+  margin: 0;
+}

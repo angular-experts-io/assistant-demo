@@ -1,0 +1,52 @@
+<div class="tabs" role="tablist">
+  <button role="tab" type="button" [attr.aria-selected]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
+  <button role="tab" type="button" [attr.aria-selected]="tab() === 'auth'" (click)="tab.set('auth')">
+    Auth
+    <span class="status-dot" [class]="auth.status()" aria-hidden="true"></span>
+  </button>
+  <span class="auth-summary" [title]="auth.title">
+    {{ auth.status() }}
+    @if (auth.claims()?.['preferred_username']; as user) {
+      · {{ user }}
+    }
+  </span>
+</div>
+
+@if (tab() === 'chat') {
+  <div #log class="log" aria-live="polite">
+    @for (entry of entries(); track $index) {
+      @if (entry.role === 'context') {
+        <div class="context-marker">{{ entry.text }}</div>
+      } @else {
+        <div class="message" [class.user]="entry.role === 'user'">
+          {{ entry.text }}
+          @if (entry.check; as check) {
+            <span class="check" [class.rejected]="!check.accepted" [title]="check.reason">
+              @if (check.accepted) {
+                ✔ backend: {{ check.policy }} · azp {{ check.azp }}
+              } @else {
+                ✘ backend: {{ check.reason }}
+              }
+            </span>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <div class="suggestions">
+    @for (suggestion of suggestions(); track $index) {
+      <button mat-stroked-button type="button" (click)="ask(suggestion)">{{ suggestion }}</button>
+    }
+  </div>
+
+  <form (submit)="$event.preventDefault(); ask()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Ask something…</mat-label>
+      <input matInput [value]="draft()" (input)="draft.set($any($event.target).value)" />
+    </mat-form-field>
+    <button mat-flat-button type="submit">Send</button>
+  </form>
+} @else {
+  <app-auth-panel class="panel" />
+}

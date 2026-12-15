@@ -1,0 +1,86 @@
+// Angular Experts brand (colors + fonts from federation-demo), shared by host and assistant.
+@use '@angular/material' as mat;
+
+$accent: #2852c8;
+$accent-dark: #1d3c91;
+$ink: #1e293b;
+$soft: #475569;
+$line: #cbd5e1;
+$tint: #eff6ff;
+$background: #f8fafc;
+
+$heading-font: ('Gabarito', system-ui, sans-serif);
+$body-font: ('Sora', system-ui, sans-serif);
+$mono-font: ('JetBrains Mono', ui-monospace, monospace);
+
+/** Font faces, must be declared in the document (they don't work inside a shadow root). */
+@mixin fonts($base: '/brand') {
+  @font-face {
+    font-family: 'Sora';
+    src: url('#{$base}/sora-400.woff2') format('woff2');
+    font-weight: 100 800;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Gabarito';
+    src: url('#{$base}/gabarito.ttf') format('truetype');
+    font-weight: 400 900;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono';
+    src: url('#{$base}/jetbrains-mono.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+  }
+}
+
+/** Material M3 theme + brand tokens, include in `html` (app) or `:host` (shadow DOM). */
+@mixin theme() {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$blue-palette,
+        tertiary: mat.$azure-palette,
+        theme-type: light,
+      ),
+      typography: (
+        plain-family: $body-font,
+        brand-family: $heading-font,
+      ),
+      density: 0,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: $accent,
+      on-primary: #fff,
+      primary-container: #dbeafe,
+      on-primary-container: $accent-dark,
+      secondary-container: $tint,
+      on-secondary-container: $accent-dark,
+      surface: #fff,
+      on-surface: $ink,
+      on-surface-variant: $soft,
+      outline: #94a3b8,
+      outline-variant: $line,
+      surface-container-lowest: #fff,
+      surface-container-low: $background,
+      surface-container: $background,
+      surface-container-high: #f1f5f9,
+      surface-container-highest: #e2e8f0,
+    )
+  );
+  --brand-accent: #{$accent};
+  --brand-accent-dark: #{$accent-dark};
+  --brand-ink: #{$ink};
+  --brand-soft: #{$soft};
+  --brand-line: #{$line};
+  --brand-tint: #{$tint};
+  --brand-background: #{$background};
+  --brand-heading-font: #{$heading-font};
+  --brand-mono-font: #{$mono-font};
+  font: 16px/1.5 $body-font;
+  color: $ink;
+}

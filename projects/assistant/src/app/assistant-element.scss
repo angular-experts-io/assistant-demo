@@ -1,0 +1,8 @@
+@use 'brand/brand';
+
+// web component mode: no global styles, so the theme is scoped to the shadow root
+:host {
+  @include brand.theme();
+  display: block;
+  height: 100%;
+}

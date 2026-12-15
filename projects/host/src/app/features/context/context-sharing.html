@@ -1,0 +1,163 @@
+<h1>Context sharing</h1>
+<p class="muted intro">
+  The assistant answers better when it knows where the user is and what they are looking at. The host
+  builds one serializable <code>AssistantContext</code> object out of three layers and pushes it to the
+  assistant on every change. The assistant never reads the host's DOM, router or state directly, so the
+  same contract works for the iframe and the web component.
+</p>
+
+<div class="live">
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>Live · revision {{ context().revision }}</mat-card-subtitle>
+      <mat-card-title>Context the assistant receives right now</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <pre>{{ context() | json }}</pre>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="active">
+    <mat-card-header>
+      <mat-card-subtitle>Try it · this page contributes feature context</mat-card-subtitle>
+      <mat-card-title>Change it and watch the revision</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p>
+        This page calls <code>assistantFeatureContext()</code> with the two fields below. Every change
+        recomputes the context, increments <code>revision</code> and pushes it to the assistant
+        ({{ mode === 'iframe' ? 'postMessage into the iframe' : 'element property on the web component' }}).
+      </p>
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Note shared with the assistant</mat-label>
+        <input matInput [value]="note()" (input)="note.set($any($event.target).value)" />
+      </mat-form-field>
+      <mat-button-toggle-group
+        aria-label="Priority"
+        hideSingleSelectionIndicator
+        [value]="priority()"
+        (change)="priority.set($event.value)"
+      >
+        <mat-button-toggle value="low">low</mat-button-toggle>
+        <mat-button-toggle value="normal">normal</mat-button-toggle>
+        <mat-button-toggle value="high">high</mat-button-toggle>
+      </mat-button-toggle-group>
+      <p>
+        Then open the assistant and ask <em>"what context do you have?"</em>. Navigate to a customer and
+        back: the contribution disappears with the component and comes back with it.
+      </p>
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<h2>The contract</h2>
+<p class="section-intro">
+  Defined once in <code>assistant-contract</code> and shared by host and assistant. Everything must be
+  structured-clone serializable (no functions, class instances or DOM nodes), because in iframe mode it
+  crosses a document boundary.
+</p>
+<pre class="code">{{ snippets.contract }}</pre>
+
+<h2>Three layers</h2>
+<div class="layers">
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>1 · Static, once per app</mat-card-subtitle>
+      <mat-card-title>Host info</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p>
+        Who embeds the assistant: name, version and environment from <code>provideAssistant()</code>,
+        plus origin and <code>LOCALE_ID</code> read at runtime. Lets the assistant tailor answers,
+        report issues against the right version and pick the language.
+      </p>
+      <pre class="code">{{ snippets.host }}</pre>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>2 · Declarative, per route</mat-card-subtitle>
+      <mat-card-title>Route info</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p>
+        Read from the router on every <code>NavigationEnd</code>: URL, config pattern (e.g.
+        <code>customers/:id</code>), title, params and query params. Routes can declare a
+        <code>feature</code> id and static <code>context</code> in <code>data.assistant</code>, merged
+        down the route tree, so parent routes set defaults for their children.
+      </p>
+      <pre class="code">{{ snippets.route }}</pre>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>3 · Reactive, per component</mat-card-subtitle>
+      <mat-card-title>Feature contributions</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p>
+        Any component, directive or service can contribute business data with
+        <code>assistantFeatureContext()</code>. The factory is reactive (signals), and the contribution is
+        removed via <code>DestroyRef</code> when its owner goes away. Features never talk to the
+        assistant directly.
+      </p>
+      <pre class="code">{{ snippets.feature }}</pre>
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<h2>How an update travels</h2>
+<ol class="steps">
+  <li>
+    <strong>Compose.</strong> <code>AssistantContextService.context</code> is a <code>computed</code>
+    signal that merges the three layers and increments <code>revision</code> every time it recomputes.
+    <pre class="code">{{ snippets.service }}</pre>
+  </li>
+  <li>
+    <strong>Push.</strong> The launcher has one <code>effect</code> that sends the latest context. Nothing
+    is sent until the assistant is loaded (<code>preload: 'open'</code>), then the full current state is
+    sent once on <code>ready</code>.
+    <pre class="code">{{ snippets.launcher }}</pre>
+  </li>
+  <li>
+    <strong>Transport.</strong> Same message, two channels. The iframe transport keeps only the latest
+    message per type until the assistant reports <code>ready</code>, so a burst of navigations while it
+    loads results in a single update.
+    <pre class="code">{{ snippets.transports }}</pre>
+  </li>
+  <li>
+    <strong>Receive.</strong> The assistant's <code>HostBridge</code> stores the context in a signal and
+    ignores anything older than what it already has. The chat reacts to route changes (markers in the
+    conversation, suggestions) and sends the context with every question to its backend.
+    <pre class="code">{{ snippets.assistant }}</pre>
+  </li>
+</ol>
+
+<h2>Guidelines</h2>
+<ul class="guidelines">
+  <li><strong>Share what helps answer, not everything.</strong> The context ends up in prompts and backend logs. Prefer ids and the few fields the assistant needs over whole entities.</li>
+  <li><strong>No secrets.</strong> Tokens go through the separate <code>auth</code> message, and in iframe mode never at all. Never put credentials or personal data the assistant is not allowed to see into feature context.</li>
+  <li><strong>Serializable only.</strong> Plain objects, arrays, strings, numbers, booleans and <code>null</code>. Dates as ISO strings.</li>
+  <li><strong>Treat it as untrusted input on the assistant side.</strong> It describes what the user sees, it doesn't authorize anything. The assistant backend loads authoritative data itself with its own token.</li>
+  <li><strong>Keep it small and stable.</strong> Every signal change produces a new revision and message. Contribute derived, coarse values (selected id) rather than fast changing ones (scroll position, every keystroke of a large form).</li>
+  <li><strong>Version the contract.</strong> The <code>protocol</code> field (<code>assistant-protocol/v1</code>) lets host and assistant evolve independently. Add optional fields, never repurpose existing ones.</li>
+</ul>
+
+<h2>Push vs. pull</h2>
+<table>
+  <thead>
+    <tr><th></th><th>Push (implemented)</th><th>Pull (assistant asks host)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Freshness</td><td>Always current, assistant reacts to navigation immediately</td><td>Only when asked, may be stale between questions</td></tr>
+    <tr><td>Traffic</td><td>One message per change (coalesced while loading)</td><td>One request / response per question</td></tr>
+    <tr><td>Host effort</td><td>Declare route data, call <code>assistantFeatureContext()</code></td><td>Needs request handlers and correlation ids in the protocol</td></tr>
+    <tr><td>Large or expensive data</td><td>Wasteful if rarely needed</td><td>Fetched only on demand</td></tr>
+  </tbody>
+</table>
+<p class="muted">
+  A good default is push for small, always relevant context (route, selected entity) and pull, or the
+  assistant backend loading data by id, for anything large.
+</p>

@@ -1,0 +1,57 @@
+<mat-toolbar class="topbar">
+  <a class="brand" routerLink="/">
+    <img src="/brand/angular-experts.svg" alt="Angular Experts" />
+    <span>Demo Host</span>
+  </a>
+  <nav>
+    @for (item of navigation; track item.path) {
+      <a mat-button [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+  <span class="spacer"></span>
+  <mat-button-toggle-group
+    aria-label="Assistant integration"
+    hideSingleSelectionIndicator
+    [value]="mode"
+    (change)="switchMode($event.value)"
+  >
+    <mat-button-toggle value="iframe">iframe</mat-button-toggle>
+    <mat-button-toggle value="web-component">web component</mat-button-toggle>
+  </mat-button-toggle-group>
+  <mat-slide-toggle [checked]="showContext()" (change)="showContext.set($event.checked)">
+    Context
+  </mat-slide-toggle>
+  @if (auth.session(); as session) {
+    <span class="user" [title]="'sub ' + session.claims['sub']">
+      <span class="avatar" aria-hidden="true">{{ $any(session.userData['given_name'])?.[0] }}</span>
+      {{ session.userData['name'] }}
+    </span>
+    <button mat-stroked-button type="button" (click)="auth.logout()">Sign out</button>
+  } @else if (auth.status() === 'error') {
+    <button mat-flat-button type="button" (click)="auth.login()">Sign in</button>
+  }
+</mat-toolbar>
+
+@if (auth.status() === 'error') {
+  <p class="auth-error" role="alert">
+    Host sign-in failed: {{ auth.error() }}. Is the IdP running on http://localhost:4447?
+  </p>
+}
+
+<div class="layout">
+  <main>
+    <router-outlet />
+  </main>
+  @if (showContext()) {
+    <aside class="context">
+      <h2>Context sent to assistant</h2>
+      <pre>{{ context() | json }}</pre>
+      <h2>Auth sent to assistant</h2>
+      <pre>{{ sharedAuth() | json }}</pre>
+    </aside>
+  }
+</div>
+
+<asl-assistant-launcher />

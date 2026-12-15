@@ -1,0 +1,102 @@
+<section>
+  <p class="eyebrow">Flow · running on {{ origin }}</p>
+  <h2>{{ auth.title }}</h2>
+  <p class="description">{{ auth.description }}</p>
+  <p class="status" [class]="auth.status()">
+    {{ auth.status() }}
+    @if (auth.error(); as error) {
+      <span>· {{ error }}</span>
+    }
+  </p>
+</section>
+
+<section>
+  <h3>Assistant token</h3>
+  <dl>
+    <dt>client</dt>
+    <dd>{{ auth.clientId }}</dd>
+    @if (auth.claims(); as claims) {
+      <dt>user</dt>
+      <dd>{{ claims['name'] }} ({{ claims['preferred_username'] }})</dd>
+      <dt>sub</dt>
+      <dd><code>{{ claims['sub'] }}</code></dd>
+      <dt>aud</dt>
+      <dd><code>{{ claims['aud'] }}</code></dd>
+      <dt>azp</dt>
+      <dd><code>{{ claims['azp'] }}</code></dd>
+      <dt>sid</dt>
+      <dd><code>{{ claims['sid'] }}</code></dd>
+      <dt>expires in</dt>
+      <dd>{{ expiresIn() }} s · renewed {{ auth.renewals() }}×</dd>
+    } @else {
+      <dt>token</dt>
+      <dd>none yet</dd>
+    }
+  </dl>
+</section>
+
+<section>
+  <h3>Received from host</h3>
+  @if (hostAuth(); as host) {
+    <dl>
+      <dt>user</dt>
+      <dd>{{ host.user?.name ?? 'not signed in' }}</dd>
+      <dt>sub</dt>
+      <dd><code>{{ host.user?.sub ?? '–' }}</code></dd>
+      <dt>login_hint</dt>
+      <dd><code>{{ host.user?.loginHint ?? '–' }}</code></dd>
+      <dt>access token</dt>
+      <dd>{{ host.accessToken ? 'yes (shared JS realm)' : 'no, never crosses the iframe boundary' }}</dd>
+      @if (sameUser() !== null) {
+        <dt>same user</dt>
+        <dd [class.bad]="!sameUser()">{{ sameUser() ? '✔ sub matches host' : '✘ different user' }}</dd>
+      }
+    </dl>
+  } @else {
+    <p class="muted">Nothing yet (standalone, or the host has not sent its auth state).</p>
+  }
+</section>
+
+@if (auth.lastBackendCheck(); as check) {
+  <section>
+    <h3>Last backend verification</h3>
+    <p class="verdict" [class.bad]="!check.accepted">
+      {{ check.accepted ? '✔ accepted' : '✘ rejected' }} · {{ check.time | date: 'HH:mm:ss' }}
+    </p>
+    <dl>
+      @if (check.policy) {
+        <dt>policy</dt>
+        <dd><code>{{ check.policy }}</code></dd>
+      }
+      <dt>reason</dt>
+      <dd>{{ check.reason }}</dd>
+    </dl>
+  </section>
+}
+
+@if (auth.actions.length) {
+  <section>
+    <h3>Try</h3>
+    <div class="actions">
+      @for (action of auth.actions; track action.label) {
+        <button mat-stroked-button type="button" [title]="action.hint" (click)="action.run()">
+          {{ action.label }}
+        </button>
+      }
+    </div>
+  </section>
+}
+
+<section>
+  <h3>Events</h3>
+  <ol class="log">
+    @for (entry of auth.log(); track $index) {
+      <li [class]="entry.kind">
+        <time>{{ entry.time | date: 'HH:mm:ss' }}</time>
+        <span>{{ entry.text }}</span>
+      </li>
+    } @empty {
+      <li>No events yet</li>
+    }
+  </ol>
+</section>

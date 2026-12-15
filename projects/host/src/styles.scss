@@ -1,0 +1,36 @@
+@use 'brand/brand';
+
+@include brand.fonts();
+
+html {
+  @include brand.theme();
+  background: brand.$background;
+}
+body {
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+}
+h1,
+h2,
+h3 {
+  margin: 0 0 1rem;
+  font-family: brand.$heading-font;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+}
+a {
+  color: brand.$accent;
+}
+code,
+pre {
+  font: 0.8rem/1.5 brand.$mono-font;
+}
+.muted {
+  color: brand.$soft;
+}

@@ -1,0 +1,34 @@
+# Only what is needed to install, run and build the demo is committed (npm install && npm start).
+
+# Dependencies, build output and caches (recreated by npm install / ng)
+/node_modules
+/dist
+/out-tsc
+/tmp
+/.angular
+/coverage
+*.tsbuildinfo
+__screenshots__/
+
+# Logs
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+
+# Editor, formatter and tool configuration (not needed to run the demo)
+/.vscode
+/.idea
+/.editorconfig
+/.prettierrc
+/.impeccable
+*.sublime-workspace
+.history/
+
+# Angular CLI scaffold READMEs of the libraries
+/projects/*/README.md
+
+# OS files
+.DS_Store
+Thumbs.db

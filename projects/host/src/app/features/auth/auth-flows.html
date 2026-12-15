@@ -1,0 +1,350 @@
+<h1>Auth flows</h1>
+<p class="muted intro">
+  Host and assistant sign in against a real Keycloak (<code>{{ authority }}</code>), using
+  <code>angular-auth-oidc-client</code> configured like a typical enterprise SPA. Every API call goes
+  to a fake resource server that verifies the token and explains why it was accepted or rejected.
+  Users: <code>anna / demo</code>, <code>ben / demo</code>. IdP admin console:
+  <a href="http://localhost:4447/admin/master/console/#/demo/sessions" target="_blank" rel="noopener">sessions</a>
+  (<code>admin / admin</code>).
+</p>
+
+<mat-accordion class="recommendation">
+  <mat-expansion-panel class="pros">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Recommendation: use the iframe with its own client and silent SSO for an independent, isolated assistant
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+
+    <p>
+      Embed the assistant as an <strong>iframe</strong>, give it its <strong>own OIDC client</strong>,
+      and sign it in silently with <code>prompt=none</code> against the SSO session the host already
+      created. Use a popup only when the IdP needs user interaction. Plan an assistant
+      <strong>BFF</strong> (tokens kept server side) as the next step once the assistant backend exists.
+    </p>
+
+    <h3>Why</h3>
+    <ul class="why">
+      <li><strong>Independent releases.</strong> The assistant team picks its own framework version and deploys on its own schedule. Only the URL and the message protocol are shared.</li>
+      <li><strong>Security boundary.</strong> Host and assistant can't read each other's DOM, storage or tokens. CSP <code>frame-ancestors</code> controls which hosts may embed it.</li>
+      <li><strong>Clean tokens.</strong> The assistant gets tokens issued to its own client (<code>aud: assistant-api</code>), so its backend never has to trust host tokens.</li>
+      <li><strong>No host auth changes.</strong> The host only posts <code>{{ '{' }} sub, loginHint {{ '}' }}</code>. The assistant's <code>sub</code> check guarantees it is the same user.</li>
+      <li>
+        <strong>Silent sign in.</strong> With host (<code>host.app.organization.com</code>), assistant
+        (<code>assistant.app.organization.com</code>) and IdP (<code>idp.organization.com</code>) on one
+        registrable domain, the IdP cookie counts as first party inside the iframe, so
+        <code>prompt=none</code> works without any UI.
+      </li>
+    </ul>
+
+    <h3>Main tradeoffs</h3>
+    <table>
+      <thead>
+        <tr><th>Cost</th><th>Impact</th><th>Mitigation</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Slower first open</td>
+          <td>About 200–500 ms for the silent round trip, plus the iframe reloading after the callback.</td>
+          <td><code>preload: 'intent'</code> hides most of it, at the cost of loading on hover. Or run the silent sign in in a hidden nested iframe so the chat app doesn't reload.</td>
+        </tr>
+        <tr>
+          <td>Extra client registration</td>
+          <td>One client per stage (redirect URI, web origins) from the IdP team.</td>
+          <td>One-time setup.</td>
+        </tr>
+        <tr>
+          <td>No "embedded" auth mode in typical libraries</td>
+          <td>Auto login on failure does a full page redirect, which an embedded app can't do.</td>
+          <td>Silent first, popup fallback, never redirect (what this demo does).</td>
+        </tr>
+        <tr>
+          <td>Every host must be on <code>*.organization.com</code></td>
+          <td>On another domain the IdP cookie becomes third party, and silent SSO breaks in Safari and Firefox.</td>
+          <td>Popup fallback, plus a hosting rule.</td>
+        </tr>
+        <tr>
+          <td>Local dev on <code>localhost</code></td>
+          <td>Cross-site with a real IdP, so the same breakage happens during development.</td>
+          <td>Popup, or a same-site dev domain such as <code>local.organization.com</code>.</td>
+        </tr>
+        <tr>
+          <td>Fixed rectangle, async messaging</td>
+          <td>Content can't escape the frame. Communication goes through <code>postMessage</code>.</td>
+          <td>Fine for a chat overlay.</td>
+        </tr>
+        <tr>
+          <td>Logout isn't synced yet</td>
+          <td>The assistant keeps its tokens after the host signs out.</td>
+          <td>Add a <code>logout</code> protocol message.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>When to choose something else</h3>
+    <ul class="why">
+      <li><strong>Web component with the host token:</strong> only if the assistant is released together with the host (then a plain library is simpler still). You lose isolation, and the assistant backend has to trust host tokens.</li>
+      <li><strong>Iframe with the host token handed over by <code>postMessage</code>:</strong> fine for a quick prototype, but it ties the assistant to the host client and audience.</li>
+      <li><strong>BFF:</strong> keeps tokens out of the browser entirely. The LLM backend needs a server anyway, so it is the natural next step.</li>
+    </ul>
+
+    <p class="muted">
+      Loading: <code>preload: 'open'</code> (the demo default) means nothing loads and nobody signs in
+      until the user opens the assistant. Use <code>'intent'</code> if a fast first open matters more.
+    </p>
+  </mat-expansion-panel>
+
+  <mat-expansion-panel class="cons">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Avoid the web component for an independent assistant: shared runtime, no security boundary, host-coupled auth
+      </mat-panel-title>
+    </mat-expansion-panel-header>
+
+    <p>
+      A web component looks lighter (no frame, no extra sign in), but it runs <strong>inside the host
+      document</strong> on the <strong>host origin</strong>. That removes the independence and the
+      isolation the assistant is supposed to have, and every auth option it leaves is a compromise.
+    </p>
+
+    <h3>Why not</h3>
+    <ul class="why">
+      <li><strong>No security boundary.</strong> Host and assistant share one JS realm. Any host script (or an XSS on either side) can read the assistant's DOM and the access token in memory, and the other way round.</li>
+      <li>
+        <strong>Auth is coupled to the host.</strong> The element runs on <code>host.app.organization.com</code>, so it
+        can't run its own client without registering every host origin as a redirect URI, and a full page redirect
+        would navigate the host away. What's left is the host token, which forces the assistant backend to trust
+        tokens issued to every host client and their scopes.
+      </li>
+      <li><strong>Two OIDC clients collide.</strong> A second client instance in the same document shares <code>sessionStorage</code> keys and the callback URL, and the host's interceptors may attach the host token to assistant calls. This is the class of bugs the <code>*webcomp</code> client-id borrowing workaround papers over.</li>
+      <li><strong>Two Angular runtimes in one document.</strong> It works, but needs a separate <code>APP_ID</code>, and mixing zone.js and zoneless apps is problematic. Globals, polyfills and <code>fetch</code> patches are shared.</li>
+      <li><strong>Leaky CSS isolation.</strong> Shadow DOM keeps host styles out, but <code>@font-face</code> doesn't work inside it, and CDK overlays (menus, tooltips, dialogs) render into <code>document.body</code>, outside the shadow root, unstyled.</li>
+      <li><strong>Loading contract.</strong> Needs a stable, unhashed entry URL with <code>no-cache</code>, CORS headers, and the host CSP must allow the assistant origin in <code>script-src</code> and <code>connect-src</code>. The custom element registry is global, so the bundle can't be reloaded or versioned per page.</li>
+      <li><strong>No standalone use.</strong> Without a host there is no token, so the assistant can't be opened or tested on its own.</li>
+    </ul>
+
+    <h3>What you would gain</h3>
+    <ul class="why">
+      <li>No extra client registration and no silent sign in round trip, the host token is available immediately.</li>
+      <li>Renders inline anywhere, sizes to its content, natural focus order, synchronous property and event communication.</li>
+    </ul>
+
+    <p class="muted">
+      Use it only when the assistant must render inline with host content and is effectively released together
+      with the host. In that case a plain library sharing the host's Angular version and interceptors is simpler still.
+    </p>
+  </mat-expansion-panel>
+</mat-accordion>
+
+<div class="live">
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>Host session · client demo-host</mat-card-subtitle>
+      <mat-card-title>
+        <span class="status" [class]="auth.status()">{{ auth.status() }}</span>
+      </mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (auth.session(); as session) {
+        <dl>
+          <dt>User</dt>
+          <dd>{{ session.userData['name'] }} ({{ session.userData['preferred_username'] }})</dd>
+          <dt>sub</dt>
+          <dd><code>{{ session.claims['sub'] }}</code></dd>
+          <dt>aud / azp</dt>
+          <dd><code>{{ session.claims['aud'] }}</code> / <code>{{ session.claims['azp'] }}</code></dd>
+          <dt>sid</dt>
+          <dd><code>{{ session.claims['sid'] }}</code></dd>
+          <dt>Access token</dt>
+          <dd>
+            expires in <strong>{{ expiresIn() }} s</strong> · renewed {{ auth.renewals() }}×
+          </dd>
+        </dl>
+      }
+      <h3>Events</h3>
+      <ol class="log">
+        @for (entry of auth.log(); track entry.time + entry.text) {
+          <li [class]="entry.kind">
+            <time>{{ entry.time | date: 'HH:mm:ss' }}</time>
+            {{ entry.text }}
+          </li>
+        } @empty {
+          <li class="info">Tokens are in memory only, reload the page to see the SSO redirect again.</li>
+        }
+      </ol>
+      @if (apiResult(); as result) {
+        <h3>Host API response</h3>
+        <pre>{{ result | json }}</pre>
+      }
+    </mat-card-content>
+    <mat-card-actions>
+      <button mat-button type="button" (click)="callHostApi()">Call host API</button>
+      <button mat-button type="button" (click)="auth.renew()">Renew now</button>
+      <button mat-button type="button" (click)="auth.logout()">Sign out</button>
+    </mat-card-actions>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="active-flow">
+    <mat-card-header>
+      <mat-card-subtitle>Assistant · current mode</mat-card-subtitle>
+      <mat-card-title>{{ mode === 'iframe' ? 'Iframe · own client + silent SSO' : 'Web component · host token' }}</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (mode === 'iframe') {
+        <p>
+          The host only posts <code>{{ '{' }} sub, loginHint, name {{ '}' }}</code>. The assistant runs its
+          own code flow as <code>demo-assistant</code> inside the iframe with <code>prompt=none</code>.
+          The IdP sees the existing SSO session and returns a code without any UI.
+        </p>
+      } @else {
+        <p>
+          The assistant runs in the host document and receives the host access token as an element
+          property (re-sent on every renewal). Its backend has to accept tokens issued to
+          <code>demo-host</code>.
+        </p>
+      }
+      <p>
+        Open the assistant (bottom right) and switch to its <strong>Auth</strong> tab to watch its side
+        of the flow. Turn on <strong>Context</strong> in the toolbar to see exactly what is shared.
+      </p>
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<h2>The flows</h2>
+<div class="flows">
+  <mat-card appearance="outlined" [class.current]="mode === 'iframe'">
+    <mat-card-header>
+      <mat-card-subtitle>Recommended for an independent assistant</mat-card-subtitle>
+      <mat-card-title>Iframe · own client · silent SSO</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <ol class="steps">
+        <li>Host signs in normally (full page redirect, code + PKCE) and creates the IdP SSO session cookie.</li>
+        <li>Launcher creates the iframe (on first open). The assistant sends <code>ready</code>.</li>
+        <li>Host posts <code>auth</code> with user hints only. Tokens never cross the iframe boundary.</li>
+        <li>
+          Assistant navigates its own iframe document to <code>/auth?client_id=demo-assistant&amp;prompt=none&amp;login_hint=…</code>.
+        </li>
+        <li>IdP finds the SSO cookie (same site) and 302s straight back to <code>localhost:4445/login-callback?code=…</code>. No page is rendered, so framing headers don't matter.</li>
+        <li>Assistant exchanges the code (CORS via web origins) and gets tokens with <code>aud: assistant-api</code>.</li>
+        <li>Assistant compares <code>sub</code> with the host hint and refuses on mismatch.</li>
+        <li>Renewal via refresh token. When it fails, run <code>prompt=none</code> again. On <code>login_required</code>, fall back to a <strong>popup</strong> (top-level, so the login page is allowed).</li>
+      </ol>
+      <ng-container [ngTemplateOutlet]="tradeoffList" [ngTemplateOutletContext]="{ $implicit: tradeoffs.iframe }" />
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" [class.current]="mode === 'web-component'">
+    <mat-card-header>
+      <mat-card-subtitle>Works today without IdP changes</mat-card-subtitle>
+      <mat-card-title>Web component · host token</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <ol class="steps">
+        <li>Host signs in normally.</li>
+        <li>Launcher loads the element bundle and sets <code>element.auth = {{ '{' }} user, accessToken {{ '}' }}</code>.</li>
+        <li>Host renews every ~90 s and pushes the fresh token, the assistant never renews itself.</li>
+        <li>Assistant calls its backend with the host token: <code>aud: host-api, azp: demo-host</code>.</li>
+        <li>Backend accepts only because it is configured to trust the host audience (<code>ASSISTANT_TRUSTS_HOST_TOKENS</code>).</li>
+      </ol>
+      <ng-container [ngTemplateOutlet]="tradeoffList" [ngTemplateOutletContext]="{ $implicit: tradeoffs.hostToken }" />
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-subtitle>Explained, not wired up</mat-card-subtitle>
+      <mat-card-title>Web component · borrowed client id</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <ol class="steps">
+        <li>The element runs its own OIDC client instance but reuses the <strong>host client id</strong>, because only the host origin is registered as a redirect URI.</li>
+        <li>Silent renew is switched off, so two instances don't race to rotate the same refresh token.</li>
+        <li>Both instances share <code>sessionStorage</code> keys (same config id) and callback URL. Any interactive step is a full page redirect of the host.</li>
+      </ol>
+      <ng-container [ngTemplateOutlet]="tradeoffList" [ngTemplateOutletContext]="{ $implicit: tradeoffs.borrowed }" />
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<h2>Constraints that shape the design</h2>
+<ol class="constraints">
+  <li><strong>Login page is not frameable.</strong> <code>X-Frame-Options: SAMEORIGIN</code> and <code>frame-ancestors 'self'</code>. An embedded app can only authenticate silently, or interactively in a popup / top-level window.</li>
+  <li><strong>Redirect URIs are per origin.</strong> A web component executes on the host origin, so it can't run its own client unless every host origin is registered for it.</li>
+  <li><strong>No full page redirect from an embedded app.</strong> The standard "renew failed → authorize()" behaviour would navigate the host away (web component) or show a blocked frame (iframe).</li>
+  <li><strong>Silent SSO needs same-site.</strong> The IdP cookie must be first party relative to the top-level page (e.g. host, assistant and IdP under one registrable domain). Otherwise third party cookie blocking breaks <code>prompt=none</code>. On localhost all ports are same-site.</li>
+  <li><strong>Refresh tokens die with the SSO session idle timeout.</strong> Embedded apps need a silent re-authorize path, not a redirect.</li>
+  <li><strong>Tokens in memory.</strong> Every reload re-runs the flow. With SSO this is a quick redirect, never a login form.</li>
+  <li><strong>Audience is a coupling decision.</strong> Accepting another client's audience makes the resource server trust every token that client can obtain, including its scopes.</li>
+  <li><strong>Same user.</strong> An independent session must be checked against the host user (<code>sub</code>), e.g. on shared machines.</li>
+</ol>
+
+<h2>Identity provider configuration</h2>
+<table>
+  <thead>
+    <tr><th>Setting</th><th>Value</th><th>Why it matters</th></tr>
+  </thead>
+  <tbody>
+    @for (row of idpConfig; track row.key) {
+      <tr><td>{{ row.key }}</td><td><code>{{ row.value }}</code></td><td>{{ row.why }}</td></tr>
+    }
+  </tbody>
+</table>
+
+<h2>Client library configuration (host)</h2>
+<table>
+  <thead>
+    <tr><th>Option</th><th>Value</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    @for (row of clientConfig; track row.key) {
+      <tr><td><code>{{ row.key }}</code></td><td><code>{{ row.value }}</code></td><td>{{ row.why }}</td></tr>
+    }
+  </tbody>
+</table>
+<p class="muted">
+  The assistant (iframe) uses the same options with <code>clientId: demo-assistant</code> and
+  <code>redirectUrl: http://localhost:4445/login-callback</code>. On renew failure it runs
+  <code>prompt=none</code> again instead of a full redirect, and uses a popup when the IdP answers
+  <code>login_required</code>.
+</p>
+
+<h2>Things to try</h2>
+<ol class="steps">
+  <li>Iframe mode: open the assistant and watch its <strong>Auth</strong> tab while it signs in silently. Ask something, every message shows the backend's verification result.</li>
+  <li>In the assistant Auth tab: <strong>Simulate login_required</strong> (<code>prompt=none&amp;max_age=0</code>), then <strong>Sign in with popup</strong>.</li>
+  <li>In the assistant Auth tab: <strong>Interactive login in iframe</strong> to see the IdP refuse to be framed. Use the reload button in the overlay header to recover.</li>
+  <li>Switch to <strong>web component</strong>: the assistant shows the host token, the backend reports <code>trusted-foreign-audience</code>.</li>
+  <li>Wait ~90 s or press <strong>Renew now</strong>: the web component receives the new host token, the iframe renews on its own schedule.</li>
+  <li>Restart the backend with <code>ASSISTANT_TRUSTS_HOST_TOKENS=false npm run backend</code>: the web component's requests get rejected.</li>
+</ol>
+
+<ng-template #tradeoffList let-t>
+  <div class="tradeoffs">
+    <section class="pros" aria-label="Pros">
+      <h4>Pros</h4>
+      <ul>
+        @for (item of t.pros; track item) {
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+            <span>{{ item }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+    <section class="cons" aria-label="Cons">
+      <h4>Cons</h4>
+      <ul>
+        @for (item of t.cons; track item) {
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z" />
+            </svg>
+            <span>{{ item }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+</ng-template>
